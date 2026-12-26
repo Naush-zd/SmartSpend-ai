@@ -15,7 +15,7 @@ from langgraph.graph import END, StateGraph
 
 from app.config import get_settings
 from app.models.schemas import ExtractedReceipt, LineItem, ScanResult
-from app.services.receipt_totals import normalize_adjustments, parse_money
+from app.services.receipt_totals import normalize_adjustments, normalize_currency, parse_money
 
 _settings = get_settings()
 
@@ -80,7 +80,7 @@ def _extract_node(state: GraphState) -> dict:
         merchant_name=data.get("merchant_name"),
         receipt_date=data.get("receipt_date") or None,
         total_amount=parse_money(data.get("total_amount")),
-        currency=data.get("currency") or "INR",
+        currency=normalize_currency(data.get("currency")),
         items=[LineItem(**i) for i in items],
         tax_amount=tax,
         discount_amount=discount,

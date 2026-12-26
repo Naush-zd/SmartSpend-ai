@@ -500,7 +500,12 @@ private fun BreakdownRow(label: String, value: String, valueColor: Color = Mater
 }
 
 private fun mismatchMessage(t: ReceiptTotals): String {
-    val basis = if (t.hasAdjustments) "items, tax and discounts" else "items"
+    val basis = when {
+        t.tax > 0 && t.discount > 0 -> "items, tax and discount"
+        t.tax > 0 -> "items and tax"
+        t.discount > 0 -> "items and discount"
+        else -> "items"
+    }
     val gap = formatMoney(abs(t.difference))
     return if (t.difference > 0) {
         "The $basis add up to ${formatMoney(t.expected)}, but the receipt total is ${formatMoney(t.total)}. " +

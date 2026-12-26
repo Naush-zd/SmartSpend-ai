@@ -9,19 +9,47 @@ from __future__ import annotations
 import re
 
 
+# The first number in the string: digits with optional Indian/Western comma
+# grouping and decimals. Matching the number (rather than deleting everything
+# that isn't a digit or a dot) stops the dot in "Rs." being read as a decimal
+# point: "Rs.450" is 450, not 0.45.
+_NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?|(?<![A-Za-z])\.\d+")
+
+
 def parse_money(value) -> float | None:
-    """12, 12.5, "12.50", "₹1,234.50", "-40" -> float; anything else -> None."""
+    """12, "12.50", "₹1,234.50", "Rs. 1,00,000.00", "- Rs. 120", "-40" -> float; else None."""
     if isinstance(value, bool) or value is None:
         return None
     if isinstance(value, (int, float)):
         return float(value)
     if isinstance(value, str):
-        cleaned = re.sub(r"[^\d.\-]", "", value)
-        try:
-            return float(cleaned) if cleaned not in ("", "-", ".", "-.") else None
-        except ValueError:
+        m = _NUMBER.search(value)
+        if not m:
             return None
+        amount = float(m.group().replace(",", ""))
+        # A minus anywhere before the number ("-40", "- Rs. 120", "Rs.-40") makes it negative.
+        return -amount if "-" in value[: m.start()] else amount
     return None
+
+
+_SYMBOLS = {"$": "USD", "US$": "USD", "€": "EUR", "£": "GBP"}
+_RUPEE_SPELLINGS = {"INR", "RS", "RS.", "₹", "RUPEE", "RUPEES", "INDIAN RUPEE", "INDIAN RUPEES"}
+
+
+def normalize_currency(value) -> str:
+    """The model is asked for a 3-letter code but sometimes copies what the
+    receipt prints ("Rs.", "₹"). Map those to INR; anything else unreadable
+    defaults to INR too, since that is the app's home currency. Without this,
+    a currency of "Rs" would skip the INR-only spending limit entirely.
+    """
+    if not isinstance(value, str) or not value.strip():
+        return "INR"
+    code = value.strip().upper()
+    if code in _RUPEE_SPELLINGS:
+        return "INR"
+    if code in _SYMBOLS:
+        return _SYMBOLS[code]
+    return code if len(code) == 3 and code.isalpha() else "INR"
 
 
 def normalize_adjustments(
