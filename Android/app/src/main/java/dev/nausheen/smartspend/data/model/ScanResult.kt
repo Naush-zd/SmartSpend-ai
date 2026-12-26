@@ -17,6 +17,10 @@ data class ScanResult(
     @SerialName("total_amount") val totalAmount: Double? = null,
     val currency: String = "INR",
     val items: List<LineItem> = emptyList(),
+    /** Taxes and charges on top of the items (GST, service charge, tip...). */
+    @SerialName("tax_amount") val taxAmount: Double? = null,
+    /** Discounts, coupons and offers, as a positive number. */
+    @SerialName("discount_amount") val discountAmount: Double? = null,
     @SerialName("is_anomaly") val isAnomaly: Boolean = false,
     @SerialName("anomaly_reason") val anomalyReason: String? = null,
     @SerialName("receipt_id") val receiptId: String? = null,

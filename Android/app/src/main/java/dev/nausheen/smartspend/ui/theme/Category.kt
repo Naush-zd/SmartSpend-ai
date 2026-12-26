@@ -1,6 +1,9 @@
 package dev.nausheen.smartspend.ui.theme
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 
 /** Soft pastel background + readable foreground per spending category, so
  *  category chips scan at a glance. Falls back to a neutral tint. */
@@ -15,3 +18,18 @@ fun categoryColors(category: String?): Pair<Color, Color> = when (category) {
     "Travel" -> Color(0xFFCFFAFE) to Color(0xFF155E75)          // cyan
     else -> Color(0xFFECEEEC) to Color(0xFF3F3F46)              // neutral
 }
+
+/** Theme-aware variant: in dark mode the pastel becomes the text colour on a
+ *  muted tint of the deep tone, so chips stay legible on dark surfaces. */
+@Composable
+fun themedCategoryColors(category: String?): Pair<Color, Color> {
+    val (bg, fg) = categoryColors(category)
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    return if (isDark) fg.copy(alpha = 0.35f) to bg else bg to fg
+}
+
+/** Same list the backend's receipt categorizer uses. */
+val SpendingCategories = listOf(
+    "Food & Dining", "Groceries", "Transport", "Shopping",
+    "Utilities", "Health", "Entertainment", "Travel", "Other",
+)
