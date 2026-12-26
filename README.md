@@ -49,6 +49,10 @@ https://github.com/Naush-zd/SmartSpend-ai/raw/main/docs/demo.mp4
 - Each item is **auto-categorized**, for example Food & Dining, Groceries or Shopping.
 - **Anomaly detection** flags items over 2× your average for that category. For new users with no history yet, it falls back to an absolute ₹20,000 threshold (configurable), so a ₹1,00,000 receipt never slips through unnoticed.
 
+- **Total check:** if the items, tax and discounts don't add up to the printed total, you're warned before the expense is saved.
+
+> 📝 How these checks were tested, plus a bug the testing caught: [docs/AI_REVIEW.md](docs/AI_REVIEW.md)
+
 ### 👥 Shared groups (Splitwise-style)
 - **Real accounts:** invite people by email. They accept in their own app, and anyone who doesn't have an account yet gets the invite when they sign up.
 - **Five ways to split:** equally, exact amounts, percentages, shares, or **item by item from a scanned receipt**. With itemized splits, tax and discount are shared in proportion.
