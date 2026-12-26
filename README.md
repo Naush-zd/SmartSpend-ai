@@ -34,9 +34,21 @@ A native Android expense tracker. A vision LLM reads your receipts, categorizes 
 
 ## 🎬 Demo
 
+Full walkthrough (2:42): scanning a receipt, the total-mismatch warning, adding expenses, splitting a group bill by percent, settling up, and the high-spend flag.
+
+<p align="center">
+  <a href="docs/walkthrough.mp4">
+    <img src="docs/walkthrough-poster.jpg" width="300" alt="Play the SmartSpend walkthrough video">
+  </a>
+  <br><sub>▶️ Tap to play (<a href="https://github.com/Naush-zd/SmartSpend-ai/raw/main/docs/walkthrough.mp4">direct MP4</a>)</sub>
+</p>
+
+<details>
+<summary>Earlier demo (sign up, scan, split, settle)</summary>
+
 https://github.com/Naush-zd/SmartSpend-ai/raw/main/docs/demo.mp4
 
-> If the video doesn't play inline, [download it here](docs/demo.mp4).
+</details>
 
 **Try it:** [download the debug APK](releases/smartspend-debug.apk) (Android 8.0+). It talks to the hosted backend on Render, so you don't need any local setup. *(This build predates shared groups. To try those, build from source.)*
 
