@@ -1,6 +1,7 @@
 package dev.nausheen.smartspend.auth
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewModelScope
 import dev.nausheen.smartspend.data.SupabaseProvider
 import io.github.jan.supabase.auth.auth
@@ -13,6 +14,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 sealed interface AuthUiState {
     data object Idle : AuthUiState
@@ -43,12 +46,16 @@ class AuthViewModel : ViewModel() {
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, SessionGate.Loading)
 
-    fun signIn(email: String, password: String) = run(email, password, signUp = false)
-    fun signUp(email: String, password: String) = run(email, password, signUp = true)
+    fun signIn(email: String, password: String) = run(email, password, signUp = false, name = null)
+    fun signUp(email: String, password: String, name: String) = run(email, password, signUp = true, name = name)
 
-    private fun run(email: String, password: String, signUp: Boolean) {
+    private fun run(email: String, password: String, signUp: Boolean, name: String?) {
         if (email.isBlank() || password.length < 6) {
             _state.value = AuthUiState.Error("Enter a valid email and a 6+ char password")
+            return
+        }
+        if (signUp && name.isNullOrBlank()) {
+            _state.value = AuthUiState.Error("Enter your name so friends recognise you")
             return
         }
         _state.value = AuthUiState.Loading
@@ -58,6 +65,8 @@ class AuthViewModel : ViewModel() {
                     auth.signUpWith(Email) {
                         this.email = email
                         this.password = password
+                        // the database trigger copies this into profiles.full_name
+                        data = buildJsonObject { put("full_name", name!!.trim()) }
                     }
                 } else {
                     auth.signInWith(Email) {
@@ -73,6 +82,19 @@ class AuthViewModel : ViewModel() {
     }
 
     fun accessToken(): String? = auth.currentAccessTokenOrNull()
+
+    /** Holds the ViewModels of the signed-in screens (scan, expenses, groups)
+     *  instead of the Activity, so they survive rotation but are dropped on
+     *  sign-out. Otherwise the next account to log in sees the previous
+     *  user's cached lists and open group. */
+    val sessionViewModels = ViewModelStore()
+
+    /** Call once the signed-in UI has left composition. */
+    fun clearSession() = sessionViewModels.clear()
+
+    override fun onCleared() {
+        sessionViewModels.clear()
+    }
 
     fun signOut() {
         viewModelScope.launch {

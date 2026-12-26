@@ -50,6 +50,8 @@ async def scan(
                 "merchant_name": result.merchant_name,
                 "receipt_date": str(result.receipt_date) if result.receipt_date else None,
                 "total_amount": result.total_amount,
+                "tax_amount": result.tax_amount,
+                "discount_amount": result.discount_amount,
                 "currency": result.currency,
                 "is_anomaly": result.is_anomaly,
                 "anomaly_reason": result.anomaly_reason,

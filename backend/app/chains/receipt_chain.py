@@ -15,6 +15,7 @@ from langgraph.graph import END, StateGraph
 
 from app.config import get_settings
 from app.models.schemas import ExtractedReceipt, LineItem, ScanResult
+from app.services.receipt_totals import normalize_adjustments, parse_money
 
 _settings = get_settings()
 
@@ -53,8 +54,13 @@ def _extract_node(state: GraphState) -> dict:
     prompt = (
         "You are a receipt parser. Read this receipt image and return STRICT JSON "
         "with keys: merchant_name (string), receipt_date (YYYY-MM-DD or null), "
-        "total_amount (number), currency (3-letter code, default INR), "
-        "items (array of {name, amount}). Return ONLY the JSON, no prose."
+        "total_amount (number, the final amount paid), currency (3-letter code, default INR), "
+        "items (array of {name, amount}: only the products or services bought, at their line price), "
+        "tax_amount (number or null: all taxes and charges added on top of the items, e.g. GST, "
+        "CGST+SGST, VAT, service charge, tip, packing or delivery charges, round-off added), "
+        "discount_amount (positive number or null: all discounts, coupons, offers and round-off "
+        "subtracted). Do NOT put tax, charge or discount lines in items. "
+        "Return ONLY the JSON, no prose."
     )
     msg = HumanMessage(
         content=[
@@ -67,12 +73,17 @@ def _extract_node(state: GraphState) -> dict:
     )
     raw = _vision_llm.invoke([msg]).content
     data = _loads_json(raw)
+    items, tax, discount = normalize_adjustments(
+        data.get("items", []), data.get("tax_amount"), data.get("discount_amount")
+    )
     extracted = ExtractedReceipt(
         merchant_name=data.get("merchant_name"),
         receipt_date=data.get("receipt_date") or None,
-        total_amount=data.get("total_amount"),
+        total_amount=parse_money(data.get("total_amount")),
         currency=data.get("currency") or "INR",
-        items=[LineItem(name=i["name"], amount=i["amount"]) for i in data.get("items", [])],
+        items=[LineItem(**i) for i in items],
+        tax_amount=tax,
+        discount_amount=discount,
     )
     return {"extracted": extracted}
 
@@ -97,11 +108,23 @@ def _categorize_node(state: GraphState) -> dict:
 def _anomaly_node(state: GraphState) -> dict:
     extracted = state["extracted"]
     avgs = state.get("category_avgs", {})
+    limit = _settings.ANOMALY_ABSOLUTE_THRESHOLD
+    is_inr = extracted.currency.upper() == "INR"
     flagged: list[str] = []
     for item in extracted.items:
         avg = avgs.get(item.category or "")
-        if avg and item.amount > avg * 2:
-            flagged.append(f"{item.name} (₹{item.amount:.0f} vs avg ₹{avg:.0f})")
+        if avg:
+            # Enough history for this category: compare against the user's own norm.
+            if item.amount > avg * 2:
+                flagged.append(f"{item.name} (₹{item.amount:,.0f} vs avg ₹{avg:,.0f})")
+        elif is_inr and item.amount > limit:
+            # No history (e.g. a new user): fall back to an absolute threshold.
+            flagged.append(f"{item.name} (₹{item.amount:,.0f}, above ₹{limit:,.0f} limit)")
+    # The receipt total is checked on its own, so a large bill is caught even when
+    # it is split across many small items or the items failed to parse.
+    total = extracted.total_amount
+    if is_inr and total and total > limit:
+        flagged.append(f"receipt total ₹{total:,.0f}, above ₹{limit:,.0f} limit")
     result = ScanResult(
         **extracted.model_dump(),
         is_anomaly=bool(flagged),

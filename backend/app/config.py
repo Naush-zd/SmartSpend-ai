@@ -12,6 +12,9 @@ class Settings:
     GROQ_API_KEY: str = os.environ["GROQ_API_KEY"]
     GROQ_VISION_MODEL: str = os.getenv("GROQ_VISION_MODEL", "qwen/qwen3.8-27b")
     GROQ_TEXT_MODEL: str = os.getenv("GROQ_TEXT_MODEL", "openai/gpt-oss-120b")
+    # Absolute INR amount above which a line item (in a category with no spend
+    # history) or a whole receipt is flagged as unusually high. Covers new users.
+    ANOMALY_ABSOLUTE_THRESHOLD: float = float(os.getenv("ANOMALY_ABSOLUTE_THRESHOLD", "20000"))
 
 
 @lru_cache
